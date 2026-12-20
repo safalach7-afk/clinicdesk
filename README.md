@@ -14,7 +14,7 @@ ClinicDesk is a clinic appointment booking application built with Django. It is 
 ### 1. Clone the repository
 
 ```bash
-git clone https://github.com/YOUR-USERNAME/clinicdesk.git
+git clone https://github.com/safalach7-afk/clinicdesk.git
 cd clinicdesk
 ```
 
