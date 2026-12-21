@@ -70,3 +70,16 @@ Open http://127.0.0.1:8000/ in your browser.
 
 ## Time zone (`USE_TZ`)
 With `USE_TZ = True`, Django stores all dates and times in the database in UTC and treats them as time-zone aware. Django then converts them to the local time zone (Asia/Kathmandu, set by `TIME_ZONE`) when it shows them, which avoids time-zone bugs.
+
+
+## Settings and tests
+Settings live in `config/settings/`: `base.py` (shared), `dev.py` (local, reads `.env`), `prod.py` (real environment only) and `test.py` (used by pytest).
+
+Install the dev tools and run the checks:
+```bash
+uv pip install -r requirements-dev.txt
+pre-commit install
+ruff check .
+ruff format --check .
+pytest
+```
