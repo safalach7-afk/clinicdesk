@@ -10,6 +10,8 @@ ClinicDesk is a clinic appointment booking application built with Django. It is 
 
 ## Getting Started
 
+This project uses [uv](https://docs.astral.sh/uv/). Install it first if you do not have it.
+
 ### 1. Clone the repository
 ```bash
 git clone https://github.com/safalach7-afk/clinicdesk.git
@@ -47,6 +49,13 @@ copy .env.example .env
 cp .env.example .env
 ```
 
+Generate a new secret key:
+```bash
+python -c "from django.core.management.utils import get_random_secret_key as k; print(k())"
+```
+
+Open `.env` and replace `replace-with-your-secret-key` with the generated key. Set `DJANGO_DEBUG=True` for local development. Never commit `.env`.
+
 ### 5. Apply database migrations
 ```bash
 uv run manage.py migrate
@@ -58,3 +67,6 @@ uv run manage.py runserver
 ```
 
 Open http://127.0.0.1:8000/ in your browser.
+
+## Time zone (`USE_TZ`)
+With `USE_TZ = True`, Django stores all dates and times in the database in UTC and treats them as time-zone aware. Django then converts them to the local time zone (Asia/Kathmandu, set by `TIME_ZONE`) when it shows them, which avoids time-zone bugs.
