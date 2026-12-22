@@ -8,7 +8,11 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 
 
 def load_setting(settings_module, env_vars, name):
-    """Import a settings module in a fresh Python process with a controlled environment."""
+    """Run a settings module in a fresh Python process and return the finished process.
+
+    Only the variables in env_vars (plus PATH and SYSTEMROOT) are visible to the child,
+    so the test controls the environment exactly. The setting is printed as JSON.
+    """
     env = {
         "PATH": os.environ.get("PATH", ""),
         "SYSTEMROOT": os.environ.get("SYSTEMROOT", ""),  # Python needs this on Windows
@@ -33,6 +37,7 @@ def test_prod_refuses_to_load_without_secret_key():
     result = load_setting("config.settings.prod", {}, "SECRET_KEY")
 
     assert result.returncode != 0
+    assert "ImproperlyConfigured" in result.stderr
     assert "DJANGO_SECRET_KEY" in result.stderr
 
 
