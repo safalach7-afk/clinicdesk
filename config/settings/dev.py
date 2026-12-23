@@ -1,9 +1,12 @@
+from pathlib import Path
+
 import environ
 
-from .base import *  # noqa: F403
-from .base import BASE_DIR, env
+# Load .env first, because base.py reads DATABASE_URL while it is imported.
+environ.Env.read_env(Path(__file__).resolve().parent.parent.parent / ".env")
 
-environ.Env.read_env(BASE_DIR / ".env")
+from .base import *  # noqa: E402, F403
+from .base import env  # noqa: E402
 
 SECRET_KEY = env("DJANGO_SECRET_KEY")
 DEBUG = env.bool("DJANGO_DEBUG", default=True)

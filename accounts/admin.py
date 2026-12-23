@@ -17,7 +17,7 @@ class UserAdmin(DjangoUserAdmin):
 
     fieldsets = (
         (None, {"fields": ("email", "password")}),
-        ("Personal info", {"fields": ("full_name", "first_name", "last_name")}),
+        ("Personal info", {"fields": ("full_name",)}),
         (
             "Permissions",
             {

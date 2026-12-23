@@ -16,6 +16,7 @@ def load_setting(settings_module, env_vars, name):
     env = {
         "PATH": os.environ.get("PATH", ""),
         "SYSTEMROOT": os.environ.get("SYSTEMROOT", ""),  # Python needs this on Windows
+        "DATABASE_URL": "postgres://user:pass@localhost:5432/db",  # needed by base.py
         **env_vars,
     }
     code = (
