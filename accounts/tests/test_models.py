@@ -60,3 +60,18 @@ def test_database_refuses_emails_that_differ_only_in_case():
     # Bypass the manager (it would lower-case the email) so the database does the check.
     with pytest.raises(IntegrityError), transaction.atomic():
         User(email="Asha@Example.com").save()
+
+
+def test_first_and_last_name_fields_are_removed():
+    field_names = {field.name for field in User._meta.get_fields()}
+
+    assert "first_name" not in field_names
+    assert "last_name" not in field_names
+
+
+def test_full_name_is_saved_and_used():
+    user = UserFactory(full_name="Asha Sharma")
+    user.refresh_from_db()
+
+    assert user.full_name == "Asha Sharma"
+    assert user.get_full_name() == "Asha Sharma"
