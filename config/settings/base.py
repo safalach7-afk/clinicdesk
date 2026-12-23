@@ -48,12 +48,21 @@ TEMPLATES = [
 
 WSGI_APPLICATION = "config.wsgi.application"
 
-DATABASES = {
-    "default": {
-        "ENGINE": "django.db.backends.sqlite3",
-        "NAME": BASE_DIR / "db.sqlite3",
-    }
-}
+## SQLITE3 Default
+
+# DATABASES = {
+#     "default": {
+#         "ENGINE": "django.db.backends.sqlite3",
+#         "NAME": BASE_DIR / "db.sqlite3",
+#     }
+# }
+
+DATABASES = {"default": env.db("DATABASE_URL")}
+# Keep each connection open for 60 seconds instead of reconnecting on every request.
+DATABASES["default"]["CONN_MAX_AGE"] = 60
+# Before reusing a connection, check it still works; if not, open a new one.
+DATABASES["default"]["CONN_HEALTH_CHECKS"] = True
+
 
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},

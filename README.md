@@ -83,3 +83,14 @@ ruff check .
 ruff format --check .
 pytest
 ```
+
+
+## Database (PostgreSQL with Docker)
+Development and tests use PostgreSQL 17 in Docker. You need Docker Desktop.
+
+Add the database variables to your `.env` (see `.env.example`). Use the same password in `POSTGRES_PASSWORD` and in `DATABASE_URL`.
+
+Start the database and wait until it is healthy:
+```bash
+docker compose up -d
+docker compose ps
