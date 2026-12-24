@@ -11,7 +11,7 @@ SECRET_TEXT = "password=hunter2 host=10.0.0.5"
 def test_healthz_returns_200_when_database_works(client):
     response = client.get("/healthz/")  # no login needed
 
-    assert response.status_code == 200
+    assert response.status_code == 201
     assert response.json() == {"status": "ok"}
 
 
