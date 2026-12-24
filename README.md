@@ -94,3 +94,10 @@ Start the database and wait until it is healthy:
 ```bash
 docker compose up -d
 docker compose ps
+
+## PostgreSQL version
+The database image is pinned to `postgres:17.12` in `compose.yaml` and in `.github/workflows/ci.yml`. Keep both the same, and upgrade them together on purpose.
+
+
+## Continuous integration
+GitHub Actions runs on every pull request: `lint` (Ruff) and `test` (missing migrations, deploy check, pytest against PostgreSQL). Run the same checks locally with `ruff check .`, `ruff format --check .` and `pytest`.
