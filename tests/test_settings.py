@@ -61,3 +61,10 @@ def test_allowed_hosts_becomes_a_list_of_two_hosts():
 
     assert result.returncode == 0, result.stderr
     assert json.loads(result.stdout) == ["a.example", "b.example"]
+
+
+def test_prod_logs_are_json():
+    result = load_setting("config.settings.prod", {"DJANGO_SECRET_KEY": "some-secret"}, "LOGGING")
+
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout)["handlers"]["console"]["formatter"] == "json"

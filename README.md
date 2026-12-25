@@ -101,3 +101,11 @@ The database image is pinned to `postgres:17.12` in `compose.yaml` and in `.gith
 
 ## Continuous integration
 GitHub Actions runs on every pull request: `lint` (Ruff) and `test` (missing migrations, deploy check, pytest against PostgreSQL). Run the same checks locally with `ruff check .`, `ruff format --check .` and `pytest`.
+
+
+## Logging and request ids
+Every response has an `X-Request-ID` header. A safe incoming `X-Request-ID` (8 to 64 letters, digits or `-`) is kept, anything else is replaced by a new id. The same id is in every log line of that request. Dev logs are one readable line, prod logs are one JSON object per line. Never log request bodies, passwords or the `Authorization` header.
+
+
+## Architecture decisions
+Short decision records are in `docs/adr/`. Copy `docs/adr/0000-template.md` to write a new one.

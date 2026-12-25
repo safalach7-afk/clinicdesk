@@ -1,5 +1,5 @@
 from .base import *  # noqa: F403
-from .base import env
+from .base import build_logging, env
 
 # Raises ImproperlyConfigured when the variable is missing.
 SECRET_KEY = env("DJANGO_SECRET_KEY")
@@ -18,3 +18,6 @@ CSRF_COOKIE_SECURE = True
 SECURE_HSTS_SECONDS = 31536000
 SECURE_HSTS_INCLUDE_SUBDOMAINS = True
 SECURE_HSTS_PRELOAD = True
+
+# One JSON object per line, for log tools.
+LOGGING = build_logging("json")

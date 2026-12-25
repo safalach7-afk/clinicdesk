@@ -20,6 +20,7 @@ INSTALLED_APPS = [
 ]
 
 MIDDLEWARE = [
+    "config.middleware.RequestIDMiddleware",
     "django.middleware.security.SecurityMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
@@ -81,3 +82,38 @@ STATIC_URL = "static/"
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 AUTH_USER_MODEL = "accounts.User"
+
+
+def build_logging(console_formatter):
+    """Return the LOGGING setting. dev and test use "readable", prod uses "json"."""
+    return {
+        "version": 1,
+        "disable_existing_loggers": False,
+        "filters": {
+            "request_id": {"()": "config.logging_utils.RequestIDFilter"},
+        },
+        "formatters": {
+            "readable": {
+                "format": "%(asctime)s %(levelname)s %(name)s [%(request_id)s] %(message)s",
+            },
+            "json": {"()": "config.logging_utils.JsonFormatter"},
+        },
+        "handlers": {
+            "console": {
+                "class": "logging.StreamHandler",
+                "stream": "ext://sys.stdout",
+                # The filter must sit on the handler, so it also runs for records
+                # that come from other loggers.
+                "filters": ["request_id"],
+                "formatter": console_formatter,
+            },
+        },
+        "root": {"handlers": ["console"], "level": "INFO"},
+        "loggers": {
+            # Django's own default handlers would print every line a second time.
+            "django": {"handlers": [], "level": "INFO", "propagate": True},
+        },
+    }
+
+
+LOGGING = build_logging("readable")
