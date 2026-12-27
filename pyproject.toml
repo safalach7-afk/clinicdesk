@@ -10,10 +10,11 @@ select = ["E", "F", "I", "B", "UP", "DJ", "S", "SIM"]
 # assert and hard-coded test passwords are allowed only in test files
 "tests/**/*.py" = ["S101", "S105", "S106"]
 "accounts/tests/**/*.py" = ["S101", "S105", "S106"]
+"clinic/tests/**/*.py" = ["S101", "S105", "S106"]
 
 [tool.pytest.ini_options]
 DJANGO_SETTINGS_MODULE = "config.settings.test"
 addopts = "--strict-markers -ra"
 pythonpath = ["."]
-testpaths = ["tests", "accounts"]
+testpaths = ["tests", "accounts", "clinic"]
 python_files = ["test_*.py"]

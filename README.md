@@ -109,3 +109,7 @@ Every response has an `X-Request-ID` header. A safe incoming `X-Request-ID` (8 t
 
 ## Architecture decisions
 Short decision records are in `docs/adr/`. Copy `docs/adr/0000-template.md` to write a new one.
+
+
+## Data model
+The tables and the reason for every `on_delete` are in `docs/data-model.md`. `Department`, `Doctor` and `Patient` use database constraints (case-insensitive unique names, fee range, phone format, patient identity), so bad data is refused even if it skips Python validation.
