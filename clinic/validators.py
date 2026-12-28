@@ -3,7 +3,7 @@ import re
 from django.core.exceptions import ValidationError
 
 # [0-9], not \d: \d would also accept digits of other alphabets.
-PHONE_PATTERN = re.compile(r"9[78][0-9]{8}")
+PHONE_PATTERN = re.compile(r"\A9[78][0-9]{8}\Z")
 
 PHONE_ERROR = "Enter a Nepali mobile number: 10 digits starting with 97 or 98."
 

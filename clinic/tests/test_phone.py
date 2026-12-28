@@ -1,7 +1,7 @@
 import pytest
 from django.core.exceptions import ValidationError
 
-from clinic.validators import normalise_phone
+from clinic.validators import PHONE_PATTERN, normalise_phone
 
 
 @pytest.mark.parametrize(
@@ -39,3 +39,12 @@ def test_good_phone_numbers_are_normalised(raw, expected):
 def test_bad_phone_numbers_are_refused(bad):
     with pytest.raises(ValidationError):
         normalise_phone(bad)
+
+
+def test_phone_pattern_is_anchored_at_both_ends():
+    # search() finds a match anywhere, so only real anchors can make these None.
+    assert PHONE_PATTERN.search("x9841234567") is None
+    assert PHONE_PATTERN.search("9841234567x") is None
+    assert PHONE_PATTERN.search("98412345678") is None
+    assert PHONE_PATTERN.search("9841234567\n") is None
+    assert PHONE_PATTERN.search("9841234567") is not None
