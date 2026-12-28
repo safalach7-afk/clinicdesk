@@ -113,3 +113,7 @@ Short decision records are in `docs/adr/`. Copy `docs/adr/0000-template.md` to w
 
 ## Data model
 The tables and the reason for every `on_delete` are in `docs/data-model.md`. `Department`, `Doctor` and `Patient` use database constraints (case-insensitive unique names, fee range, phone format, patient identity), so bad data is refused even if it skips Python validation.
+
+
+## Schedules and slots
+`clinic/scheduling.py` has `slots_for(doctor, local_date)`. It returns the sorted, bookable slot start times of one day as aware datetimes in `Asia/Kathmandu` (a 09:00 slot is 03:15 UTC), returns nothing on days inside time off, and runs at most 2 queries.
