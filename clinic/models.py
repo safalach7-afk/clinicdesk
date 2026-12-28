@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, time
 from decimal import Decimal
 
 from django.conf import settings
@@ -12,6 +12,13 @@ from django.utils import timezone
 from .validators import normalise_phone
 
 MAX_AGE_YEARS = 120
+OPEN_TIME = time(6, 0)
+CLOSE_TIME = time(21, 0)
+
+
+def minutes_of(value):
+    """A time of day as minutes since midnight."""
+    return value.hour * 60 + value.minute
 
 
 def years_ago(today, years):
@@ -147,3 +154,122 @@ class Patient(models.Model):
             raise ValidationError(
                 {"date_of_birth": f"Date of birth cannot be more than {MAX_AGE_YEARS} years ago."}
             )
+
+
+class WeeklySchedule(models.Model):
+    """One block of working hours of a doctor on one weekday."""
+
+    class Weekday(models.IntegerChoices):
+        MONDAY = 0, "Monday"  # Python numbering: date.weekday()
+        TUESDAY = 1, "Tuesday"
+        WEDNESDAY = 2, "Wednesday"
+        THURSDAY = 3, "Thursday"
+        FRIDAY = 4, "Friday"
+        SATURDAY = 5, "Saturday"
+        SUNDAY = 6, "Sunday"
+
+    class SlotLength(models.IntegerChoices):
+        TEN = 10, "10 minutes"
+        FIFTEEN = 15, "15 minutes"
+        TWENTY = 20, "20 minutes"
+        THIRTY = 30, "30 minutes"
+
+    # CASCADE: a schedule is only configuration, it has no value without its doctor.
+    doctor = models.ForeignKey(
+        Doctor,
+        on_delete=models.CASCADE,
+        related_name="weekly_schedules",
+    )
+    weekday = models.PositiveSmallIntegerField(choices=Weekday.choices)
+    start_time = models.TimeField()
+    end_time = models.TimeField()
+    slot_minutes = models.PositiveSmallIntegerField(choices=SlotLength.choices)
+
+    class Meta:
+        ordering = ["doctor", "weekday", "start_time"]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(end_time__gt=models.F("start_time")),
+                name="clinic_schedule_end_after_start",
+            ),
+            models.CheckConstraint(
+                condition=Q(slot_minutes__in=[10, 15, 20, 30]),
+                name="clinic_schedule_slot_length_allowed",
+            ),
+            models.CheckConstraint(
+                condition=Q(start_time__gte=OPEN_TIME) & Q(end_time__lte=CLOSE_TIME),
+                name="clinic_schedule_hours_06_to_21",
+            ),
+            models.CheckConstraint(
+                condition=Q(weekday__gte=0) & Q(weekday__lte=6),
+                name="clinic_schedule_weekday_0_to_6",
+            ),
+        ]
+
+    def __str__(self):
+        return (
+            f"{self.doctor} {self.get_weekday_display()} "
+            f"{self.start_time:%H:%M}-{self.end_time:%H:%M}"
+        )
+
+    def clean(self):
+        super().clean()
+        start, end = self.start_time, self.end_time
+        if not (isinstance(start, time) and isinstance(end, time)):
+            return
+        if end <= start:
+            return
+
+        errors = {}
+
+        if self.doctor_id is not None and isinstance(self.weekday, int):
+            overlapping = WeeklySchedule.objects.filter(
+                doctor_id=self.doctor_id,
+                weekday=self.weekday,
+                start_time__lt=end,
+                end_time__gt=start,
+            )
+            if self.pk:
+                overlapping = overlapping.exclude(pk=self.pk)
+            if overlapping.exists():
+                errors.setdefault("__all__", []).append(
+                    ValidationError("This block overlaps another block of the same doctor.")
+                )
+
+        if isinstance(self.slot_minutes, int) and self.slot_minutes > 0:
+            length = minutes_of(end) - minutes_of(start)
+            if length % self.slot_minutes != 0:
+                errors.setdefault("end_time", []).append(
+                    ValidationError(
+                        f"The block must be a whole number of {self.slot_minutes}-minute slots."
+                    )
+                )
+
+        if errors:
+            raise ValidationError(errors)
+
+
+class TimeOff(models.Model):
+    """A range of whole days (both ends included) when a doctor does not work."""
+
+    # CASCADE: time off is configuration too.
+    doctor = models.ForeignKey(Doctor, on_delete=models.CASCADE, related_name="time_off")
+    start_date = models.DateField()
+    end_date = models.DateField()
+    reason = models.CharField(max_length=200, blank=True)
+
+    class Meta:
+        ordering = ["doctor", "start_date"]
+        verbose_name_plural = "time off"
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(end_date__gte=models.F("start_date")),
+                name="clinic_timeoff_end_not_before_start",
+            ),
+        ]
+
+    def __str__(self):
+        return (
+            f"{self.doctor} {self.get_weekday_display()} "
+            f"{self.start_time:%H:%M}-{self.end_time:%H:%M}"
+        )

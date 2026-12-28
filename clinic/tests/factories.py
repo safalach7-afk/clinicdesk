@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, time
 from decimal import Decimal
 
 import factory
@@ -36,3 +36,24 @@ class PatientFactory(factory.django.DjangoModelFactory):
     phone = factory.Sequence(lambda n: f"98{n % 100_000_000:08d}")
     date_of_birth = date(1990, 1, 1)
     sex = "F"
+
+
+class WeeklyScheduleFactory(factory.django.DjangoModelFactory):
+    class Meta:
+        model = "clinic.WeeklySchedule"
+
+    doctor = factory.LazyFunction(DoctorFactory)
+    weekday = 0  # Monday
+    start_time = time(9, 0)
+    end_time = time(12, 0)
+    slot_minutes = 30
+
+
+class TimeOffFactory(factory.django.DjangoModelFactory):
+    class Meta:
+        model = "clinic.TimeOff"
+
+    doctor = factory.LazyFunction(DoctorFactory)
+    start_date = date(2027, 1, 11)
+    end_date = date(2027, 1, 13)
+    reason = "Conference"
