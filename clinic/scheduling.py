@@ -1,9 +1,7 @@
 from datetime import datetime, timedelta
-from zoneinfo import ZoneInfo
 
 from .models import TimeOff, WeeklySchedule
-
-KATHMANDU = ZoneInfo("Asia/Kathmandu")
+from .timezones import KATHMANDU
 
 
 def slots_for(doctor, local_date):

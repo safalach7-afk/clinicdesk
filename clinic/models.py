@@ -1,7 +1,9 @@
-from datetime import date, time
+from datetime import date, datetime, time, timedelta
 from decimal import Decimal
 
 from django.conf import settings
+from django.contrib.postgres.constraints import ExclusionConstraint
+from django.contrib.postgres.fields import RangeBoundary, RangeOperators
 from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator, RegexValidator
 from django.db import models
@@ -9,6 +11,8 @@ from django.db.models import Q
 from django.db.models.functions import Lower
 from django.utils import timezone
 
+from .ranges import TsTzRange
+from .timezones import KATHMANDU
 from .validators import normalise_phone
 
 MAX_AGE_YEARS = 120
@@ -270,3 +274,99 @@ class TimeOff(models.Model):
 
     def __str__(self):
         return f"{self.doctor} off {self.start_date} to {self.end_date}"
+
+
+class AppointmentQuerySet(models.QuerySet):
+    def active(self):
+        """Everything except cancelled appointments (they do not block the time)."""
+        return self.exclude(status=Appointment.Status.CANCELLED)
+
+    def upcoming(self, now):
+        """Active appointments that start at `now` or later, earliest first."""
+        return self.active().filter(start__gte=now).order_by("start")
+
+    def overlapping(self, start, end):
+        """Appointments that overlap [start, end). Touching ends do not overlap."""
+        return self.filter(start__lt=end, end__gt=start)
+
+    def for_local_day(self, local_date):
+        """Appointments starting on one Kathmandu calendar day.
+
+        Two aware boundaries instead of `start__date`, so PostgreSQL can use
+        the index on `start`.
+        """
+        day_start = datetime.combine(local_date, time.min, tzinfo=KATHMANDU)
+        next_day_start = datetime.combine(
+            local_date + timedelta(days=1), time.min, tzinfo=KATHMANDU
+        )
+        return self.filter(start__gte=day_start, start__lt=next_day_start)
+
+
+class Appointment(models.Model):
+    class Status(models.TextChoices):
+        BOOKED = "booked", "Booked"
+        CONFIRMED = "confirmed", "Confirmed"
+        CHECKED_IN = "checked_in", "Checked in"
+        COMPLETED = "completed", "Completed"
+        CANCELLED = "cancelled", "Cancelled"
+        NO_SHOW = "no_show", "No show"
+
+    # PROTECT everywhere: an appointment is medical history and must never
+    # disappear because a patient, doctor or user was deleted.
+    patient = models.ForeignKey(Patient, on_delete=models.PROTECT, related_name="appointments")
+    doctor = models.ForeignKey(Doctor, on_delete=models.PROTECT, related_name="appointments")
+    start = models.DateTimeField()
+    end = models.DateTimeField()
+    status = models.CharField(max_length=12, choices=Status.choices, default=Status.BOOKED)
+    reason = models.CharField(max_length=255, blank=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="appointments_created",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    objects = AppointmentQuerySet.as_manager()
+
+    class Meta:
+        ordering = ["start"]
+        indexes = [
+            models.Index(fields=["doctor", "start"], name="clinic_appt_doctor_start_idx"),
+            models.Index(fields=["patient", "start"], name="clinic_appt_patient_start_idx"),
+        ]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(end__gt=models.F("start")),
+                name="clinic_appt_end_after_start",
+            ),
+            # Same doctor + overlapping time range = refused. RangeBoundary() means
+            # [start, end): the start is inside, the end is outside, so
+            # 09:00-09:15 and 09:15-09:30 do not clash.
+            ExclusionConstraint(
+                name="clinic_appt_doctor_no_overlap",
+                expressions=[
+                    ("doctor", RangeOperators.EQUAL),
+                    (TsTzRange("start", "end", RangeBoundary()), RangeOperators.OVERLAPS),
+                ],
+                condition=~Q(status="cancelled"),
+            ),
+            ExclusionConstraint(
+                name="clinic_appt_patient_no_overlap",
+                expressions=[
+                    ("patient", RangeOperators.EQUAL),
+                    (TsTzRange("start", "end", RangeBoundary()), RangeOperators.OVERLAPS),
+                ],
+                condition=~Q(status="cancelled"),
+            ),
+        ]
+
+    def __str__(self):
+        return (
+            f"{self.patient} with {self.doctor} at {timezone.localtime(self.start):%Y-%m-%d %H:%M}"
+        )
+
+    def clean(self):
+        super().clean()
+        if self.start and self.end and self.end <= self.start:
+            raise ValidationError({"end": "The end must be after the start."})

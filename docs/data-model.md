@@ -1,16 +1,18 @@
 # Data model
 
-Built so far: `Department`, `Doctor`, `Patient`, `WeeklySchedule`, `TimeOff`. Planned: `Appointment`.
+Built so far: `Department`, `Doctor`, `Patient`, `WeeklySchedule`, `TimeOff`, `Appointment`. (Planned: none left from the original six.)
 
 ```mermaid
 erDiagram
     USER |o--o| PATIENT : "optional login"
     USER ||--o| DOCTOR : "has profile"
+    USER ||--o{ APPOINTMENT : "creates"
     DEPARTMENT ||--o{ DOCTOR : "has"
     DOCTOR ||--o{ WEEKLY_SCHEDULE : "works"
     DOCTOR ||--o{ TIME_OFF : "takes"
     DOCTOR ||--o{ APPOINTMENT : "sees"
     PATIENT ||--o{ APPOINTMENT : "books"
+    
 
     USER {
         bigint id PK
@@ -59,8 +61,13 @@ erDiagram
     }
     APPOINTMENT {
         bigint id PK
-        bigint doctor_id FK
         bigint patient_id FK
+        bigint doctor_id FK
+        bigint created_by_id FK
+        datetime start
+        datetime end "after start"
+        string status
+        string reason
     }
 ```
 
@@ -73,6 +80,7 @@ erDiagram
 - `WeeklySchedule`: end after start, slot length 10/15/20/30, hours between 06:00 and 21:00, weekday 0 to 6 (all `CheckConstraint`s). In `clean()`: no overlapping blocks of the same doctor and weekday (touching is allowed) and the block must hold a whole number of slots.
 - `TimeOff`: last date not before first date.
 - Known limit: the overlap rule is checked in `clean()`, so two requests saving at the same moment could both pass. A PostgreSQL exclusion constraint would close that gap; we keep `clean()` for now.
+- `Appointment`: end after start (`CheckConstraint`). Two `ExclusionConstraint`s (doctor, patient) refuse overlapping time ranges `[start, end)` when the status is not `cancelled`. Needs the `btree_gist` extension, created in migration `0003`.
 
 ## `on_delete` choices
 
@@ -83,7 +91,11 @@ erDiagram
 | `Patient.user` | `SET_NULL` | A patient record must survive when the login is deleted. The patient then becomes a "reception only" patient. |
 | `WeeklySchedule.doctor` (built) | `CASCADE` | A schedule is only configuration. It has no value without its doctor. |
 | `TimeOff.doctor` (built) | `CASCADE` | Same reason as the schedule. |
-| `Appointment.doctor` (planned) | `PROTECT` | A past appointment is medical history and must never disappear. |
-| `Appointment.patient` (planned) | `PROTECT` | Deleting a patient must not erase their visits. |
+| `Appointment.doctor` (built) | `PROTECT` | A past appointment is medical history and must never disappear. |
+| `Appointment.patient` (built) | `PROTECT` | Deleting a patient must not erase their visits. |
+| `Appointment.created_by` | `PROTECT` | Who booked it is part of the record. Deactivate users instead of deleting them. |
 
 Nothing that holds medical history uses `CASCADE`.
+
+## Why a check in Python is not enough to stop double booking
+Before saving, the app could look for an overlapping appointment and refuse to save if it finds one. The problem is that the check and the save are two separate steps. If two receptionists book the same doctor at 09:00 at the same moment, both requests run the check and both see a free slot. Then both save, and the doctor is double booked, although each request looked correct on its own. This is called a race condition. A Python lock cannot fix it, because the other request may run in another process, and neither can see the other's unsaved row. Only the database sees every request, so the exclusion constraint makes PostgreSQL refuse the second insert, whichever code path tried it. The Python check is still useful to show a friendly message, but the constraint is the real rule.
