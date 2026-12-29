@@ -269,7 +269,4 @@ class TimeOff(models.Model):
         ]
 
     def __str__(self):
-        return (
-            f"{self.doctor} {self.get_weekday_display()} "
-            f"{self.start_time:%H:%M}-{self.end_time:%H:%M}"
-        )
+        return f"{self.doctor} off {self.start_date} to {self.end_date}"
