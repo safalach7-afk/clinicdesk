@@ -1,9 +1,10 @@
-from datetime import date, time
+from datetime import date, datetime, time, timedelta
 from decimal import Decimal
 
 import factory
 
 from accounts.tests.factories import UserFactory
+from clinic.timezones import KATHMANDU
 
 
 class DepartmentFactory(factory.django.DjangoModelFactory):
@@ -57,3 +58,16 @@ class TimeOffFactory(factory.django.DjangoModelFactory):
     start_date = date(2027, 1, 11)
     end_date = date(2027, 1, 13)
     reason = "Conference"
+
+
+class AppointmentFactory(factory.django.DjangoModelFactory):
+    class Meta:
+        model = "clinic.Appointment"
+
+    patient = factory.SubFactory(PatientFactory)
+    doctor = factory.SubFactory(DoctorFactory)
+    start = datetime(2027, 1, 4, 9, 0, tzinfo=KATHMANDU)
+    end = factory.LazyAttribute(lambda o: o.start + timedelta(minutes=30))
+    status = "booked"
+    reason = "Check-up"
+    created_by = factory.SubFactory(UserFactory)

@@ -5,7 +5,7 @@ ClinicDesk is a clinic appointment booking application built with Django. It is 
 ## Technologies Used
 - Python
 - Django 5.2
-- SQLite
+- PostgreSQL 17 (Docker)
 - Git and GitHub
 
 ## Getting Started
@@ -71,7 +71,6 @@ Open http://127.0.0.1:8000/ in your browser.
 ## Time zone (`USE_TZ`)
 With `USE_TZ = True`, Django stores all dates and times in the database in UTC and treats them as time-zone aware. Django then converts them to the local time zone (Asia/Kathmandu, set by `TIME_ZONE`) when it shows them, which avoids time-zone bugs.
 
-
 ## Settings and tests
 Settings live in `config/settings/`: `base.py` (shared), `dev.py` (local, reads `.env`), `prod.py` (real environment only) and `test.py` (used by pytest).
 
@@ -84,7 +83,6 @@ ruff format --check .
 pytest
 ```
 
-
 ## Database (PostgreSQL with Docker)
 Development and tests use PostgreSQL 17 in Docker. You need Docker Desktop.
 
@@ -94,26 +92,48 @@ Start the database and wait until it is healthy:
 ```bash
 docker compose up -d
 docker compose ps
+```
+
+Run migrations and create an admin user:
+```bash
+python manage.py migrate
+python manage.py createsuperuser
+```
+
+Run the tests (they use a separate `test_` database):
+```bash
+pytest
+```
+
+Check the app and its database at http://127.0.0.1:8000/healthz/ (200 means OK, 503 means the database is not reachable).
+
+Stop the database and keep the data:
+```bash
+docker compose stop
+```
+
+Stop the database and delete all its data (the volume):
+```bash
+docker compose down -v
+```
 
 ## PostgreSQL version
 The database image is pinned to `postgres:17.12` in `compose.yaml` and in `.github/workflows/ci.yml`. Keep both the same, and upgrade them together on purpose.
 
-
 ## Continuous integration
 GitHub Actions runs on every pull request: `lint` (Ruff) and `test` (missing migrations, deploy check, pytest against PostgreSQL). Run the same checks locally with `ruff check .`, `ruff format --check .` and `pytest`.
-
 
 ## Logging and request ids
 Every response has an `X-Request-ID` header. A safe incoming `X-Request-ID` (8 to 64 letters, digits or `-`) is kept, anything else is replaced by a new id. The same id is in every log line of that request. Dev logs are one readable line, prod logs are one JSON object per line. Never log request bodies, passwords or the `Authorization` header.
 
-
 ## Architecture decisions
 Short decision records are in `docs/adr/`. Copy `docs/adr/0000-template.md` to write a new one.
-
 
 ## Data model
 The tables and the reason for every `on_delete` are in `docs/data-model.md`. `Department`, `Doctor` and `Patient` use database constraints (case-insensitive unique names, fee range, phone format, patient identity), so bad data is refused even if it skips Python validation.
 
-
 ## Schedules and slots
 `clinic/scheduling.py` has `slots_for(doctor, local_date)`. It returns the sorted, bookable slot start times of one day as aware datetimes in `Asia/Kathmandu` (a 09:00 slot is 03:15 UTC), returns nothing on days inside time off, and runs at most 2 queries.
+
+## Appointments
+`Appointment` has database exclusion constraints, so PostgreSQL refuses two active appointments that overlap for the same doctor or the same patient (`[start, end)`, so back-to-back is fine; cancelled appointments do not block). They need the `btree_gist` extension, which a migration creates. Use `Appointment.objects.for_local_day(date)` to list a Kathmandu day.

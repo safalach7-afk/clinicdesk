@@ -164,3 +164,12 @@ def test_full_clean_refuses_a_slot_length_that_is_not_a_choice():
         schedule.full_clean()
 
     assert "slot_minutes" in excinfo.value.error_dict
+
+
+def test_str_shows_weekday_and_hours():
+    schedule = WeeklyScheduleFactory(start_time=t("09:00"), end_time=t("12:00"))
+
+    text = str(schedule)
+
+    assert "Monday" in text
+    assert "09:00-12:00" in text
