@@ -12,6 +12,7 @@ from django.db.models.functions import Lower
 from django.utils import timezone
 
 from .ranges import TsTzRange
+from .record_numbers import format_record_number, next_record_number
 from .timezones import KATHMANDU
 from .validators import normalise_phone
 
@@ -111,6 +112,11 @@ class Patient(models.Model):
     phone = models.CharField(max_length=10)
     date_of_birth = models.DateField()
     sex = models.CharField(max_length=1, choices=Sex.choices)
+    record_number = models.PositiveBigIntegerField(
+        unique=True,
+        editable=False,
+        default=next_record_number,
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -158,6 +164,11 @@ class Patient(models.Model):
             raise ValidationError(
                 {"date_of_birth": f"Date of birth cannot be more than {MAX_AGE_YEARS} years ago."}
             )
+
+    @property
+    def record_code(self):
+        """The number as people see it, for example CD-000123."""
+        return format_record_number(self.record_number)
 
 
 class WeeklySchedule(models.Model):
