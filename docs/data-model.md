@@ -43,6 +43,7 @@ erDiagram
         string sex
         datetime created_at
         datetime updated_at
+        bigint record_number UK "from a sequence, shown as CD-000123"
     }
     WEEKLY_SCHEDULE {
         bigint id PK
@@ -68,6 +69,7 @@ erDiagram
         datetime end "after start"
         string status
         string reason
+        decimal fee_at_booking "doctor's fee when booked"
     }
 ```
 
@@ -81,6 +83,8 @@ erDiagram
 - `TimeOff`: last date not before first date.
 - Known limit: the overlap rule is checked in `clean()`, so two requests saving at the same moment could both pass. A PostgreSQL exclusion constraint would close that gap; we keep `clean()` for now.
 - `Appointment`: end after start (`CheckConstraint`). Two `ExclusionConstraint`s (doctor, patient) refuse overlapping time ranges `[start, end)` when the status is not `cancelled`. Needs the `btree_gist` extension, created in migration `0003`.
+- `Patient.record_number`: required and unique. The value comes from the PostgreSQL sequence `clinic_patient_record_number_seq` (never `max() + 1`), so two receptionists saving at once cannot get the same number. Gaps are possible. It is stored as an integer and shown as `CD-` plus 6 digits (`Patient.record_code`).
+- `Appointment.fee_at_booking`: copied from the doctor's fee when the appointment is created, never below 0 (`CheckConstraint`).
 
 ## `on_delete` choices
 
@@ -99,3 +103,6 @@ Nothing that holds medical history uses `CASCADE`.
 
 ## Why a check in Python is not enough to stop double booking
 Before saving, the app could look for an overlapping appointment and refuse to save if it finds one. The problem is that the check and the save are two separate steps. If two receptionists book the same doctor at 09:00 at the same moment, both requests run the check and both see a free slot. Then both save, and the doctor is double booked, although each request looked correct on its own. This is called a race condition. A Python lock cannot fix it, because the other request may run in another process, and neither can see the other's unsaved row. Only the database sees every request, so the exclusion constraint makes PostgreSQL refuse the second insert, whichever code path tried it. The Python check is still useful to show a friendly message, but the constraint is the real rule.
+
+## Review of `PROTECT` on `Appointment`
+`Appointment.patient`, `.doctor` and `.created_by` all use `PROTECT`. An appointment is medical history, so deleting a person must never delete or damage it. The alternatives do not fit: `CASCADE` would erase the visits, and `SET_NULL` would leave an appointment with no patient or doctor, which has no meaning (and these columns are required). The downside is that a patient, doctor or user with appointments can no longer be deleted. Deactivate them instead (`is_active = False`). This is proven in `clinic/tests/test_on_delete.py`.

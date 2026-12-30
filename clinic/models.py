@@ -12,6 +12,7 @@ from django.db.models.functions import Lower
 from django.utils import timezone
 
 from .ranges import TsTzRange
+from .record_numbers import format_record_number, next_record_number
 from .timezones import KATHMANDU
 from .validators import normalise_phone
 
@@ -111,6 +112,11 @@ class Patient(models.Model):
     phone = models.CharField(max_length=10)
     date_of_birth = models.DateField()
     sex = models.CharField(max_length=1, choices=Sex.choices)
+    record_number = models.PositiveBigIntegerField(
+        unique=True,
+        editable=False,
+        default=next_record_number,
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -158,6 +164,11 @@ class Patient(models.Model):
             raise ValidationError(
                 {"date_of_birth": f"Date of birth cannot be more than {MAX_AGE_YEARS} years ago."}
             )
+
+    @property
+    def record_code(self):
+        """The number as people see it, for example CD-000123."""
+        return format_record_number(self.record_number)
 
 
 class WeeklySchedule(models.Model):
@@ -318,6 +329,7 @@ class Appointment(models.Model):
     start = models.DateTimeField()
     end = models.DateTimeField()
     status = models.CharField(max_length=12, choices=Status.choices, default=Status.BOOKED)
+    fee_at_booking = models.DecimalField(max_digits=7, decimal_places=2, editable=False, blank=True)
     reason = models.CharField(max_length=255, blank=True)
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -359,12 +371,21 @@ class Appointment(models.Model):
                 ],
                 condition=~Q(status="cancelled"),
             ),
+            models.CheckConstraint(
+                condition=Q(fee_at_booking__gte=0),
+                name="clinic_appt_fee_not_negative",
+            ),
         ]
 
     def __str__(self):
         return (
             f"{self.patient} with {self.doctor} at {timezone.localtime(self.start):%Y-%m-%d %H:%M}"
         )
+
+    def save(self, *args, **kwargs):
+        if self._state.adding and self.fee_at_booking is None:
+            self.fee_at_booking = self.doctor.consultation_fee
+        super().save(*args, **kwargs)
 
     def clean(self):
         super().clean()

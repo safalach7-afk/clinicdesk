@@ -137,3 +137,6 @@ The tables and the reason for every `on_delete` are in `docs/data-model.md`. `De
 
 ## Appointments
 `Appointment` has database exclusion constraints, so PostgreSQL refuses two active appointments that overlap for the same doctor or the same patient (`[start, end)`, so back-to-back is fine; cancelled appointments do not block). They need the `btree_gist` extension, which a migration creates. Use `Appointment.objects.for_local_day(date)` to list a Kathmandu day.
+
+## Record numbers and fees
+Every patient has a unique record number from a database sequence, shown as `CD-000123` (`patient.record_code`). Every appointment stores the doctor's fee at booking time in `fee_at_booking`, so later fee changes do not rewrite history. Do not use `Appointment.objects.bulk_create()`, because it skips the code that copies the fee.
