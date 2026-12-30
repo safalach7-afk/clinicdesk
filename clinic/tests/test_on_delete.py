@@ -2,7 +2,12 @@ import pytest
 from django.db.models import ProtectedError
 
 from accounts.tests.factories import UserFactory
-from clinic.tests.factories import DepartmentFactory, DoctorFactory, PatientFactory
+from clinic.tests.factories import (
+    AppointmentFactory,
+    DepartmentFactory,
+    DoctorFactory,
+    PatientFactory,
+)
 
 pytestmark = pytest.mark.django_db
 
@@ -34,3 +39,24 @@ def test_deleting_the_login_of_a_patient_keeps_the_patient():
 
     patient.refresh_from_db()
     assert patient.user is None
+
+
+def test_a_patient_with_appointments_cannot_be_deleted():
+    appointment = AppointmentFactory()
+
+    with pytest.raises(ProtectedError):
+        appointment.patient.delete()
+
+
+def test_a_doctor_with_appointments_cannot_be_deleted():
+    appointment = AppointmentFactory()
+
+    with pytest.raises(ProtectedError):
+        appointment.doctor.delete()
+
+
+def test_the_user_who_booked_an_appointment_cannot_be_deleted():
+    appointment = AppointmentFactory()
+
+    with pytest.raises(ProtectedError):
+        appointment.created_by.delete()
