@@ -6,6 +6,7 @@ from types import SimpleNamespace
 import pytest
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
+from django.db.migrations.loader import MigrationLoader
 from django.test.utils import CaptureQueriesContext
 
 from clinic.tests.factories import PatientFactory
@@ -151,3 +152,23 @@ def test_the_fee_fill_is_one_update_query(migrator):
     assert queries[0]["sql"].lstrip().upper().startswith("UPDATE")
     Appointment = old_apps.get_model("clinic", "Appointment")
     assert dict(Appointment.objects.values_list("pk", "fee_at_booking")) == expected
+
+
+def test_the_fee_fill_migration_is_reversed_by_clearing_the_fees(migrator):
+    make_old_appointments(migrator(RECORD_NUMBER_DONE))
+    migrator(FEE_DONE)
+
+    old_apps = migrator(FEE_NULLABLE)
+
+    Appointment = old_apps.get_model("clinic", "Appointment")
+    assert Appointment.objects.count() == 2
+    assert not Appointment.objects.filter(fee_at_booking__isnull=False).exists()
+
+
+def test_every_operation_in_our_migrations_can_be_reversed():
+    loader = MigrationLoader(None)
+    for (app, name), migration in loader.disk_migrations.items():
+        if app not in {"accounts", "clinic"}:
+            continue
+        for operation in migration.operations:
+            assert operation.reversible, f"{app}.{name}: {operation!r} cannot be reversed"
