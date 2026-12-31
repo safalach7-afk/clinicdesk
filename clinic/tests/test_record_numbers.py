@@ -3,7 +3,7 @@ import re
 import pytest
 from django.db import IntegrityError, connection, transaction
 
-from clinic.record_numbers import format_record_number, next_record_number
+from clinic.record_numbers import format_record_number, next_record_number, next_record_numbers
 from clinic.tests.factories import PatientFactory
 
 pytestmark = pytest.mark.django_db
@@ -76,3 +76,16 @@ def test_database_refuses_a_duplicate_record_number():
 def test_database_refuses_a_missing_record_number():
     with pytest.raises(IntegrityError), transaction.atomic():
         PatientFactory(record_number=None)
+
+
+def test_next_record_numbers_gives_the_amount_asked_in_one_query(django_assert_num_queries):
+    with django_assert_num_queries(1):
+        numbers = next_record_numbers(50)
+
+    assert len(set(numbers)) == 50
+    assert numbers == sorted(numbers)
+
+
+def test_next_record_numbers_for_zero_is_empty_and_runs_no_query(django_assert_num_queries):
+    with django_assert_num_queries(0):
+        assert next_record_numbers(0) == []

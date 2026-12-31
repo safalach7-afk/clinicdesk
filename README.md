@@ -140,3 +140,9 @@ The tables and the reason for every `on_delete` are in `docs/data-model.md`. `De
 
 ## Record numbers and fees
 Every patient has a unique record number from a database sequence, shown as `CD-000123` (`patient.record_code`). Every appointment stores the doctor's fee at booking time in `fee_at_booking`, so later fee changes do not rewrite history. Do not use `Appointment.objects.bulk_create()`, because it skips the code that copies the fee.
+
+## Demo data
+```bash
+python manage.py seed_demo --clear
+```
+Creates 30 doctors with schedules and time off, 10,000 patients (about 5% with a login) and tens of thousands of appointments. Options: `--doctors`, `--patients`, `--days` (half past, half future), `--seed` (same seed gives the same data) and `--clear`. `--clear` deletes **all** clinic data and the demo users, so use it only on your development database. It refuses to run when `DEBUG` is `False` and runs in one transaction. Demo logins look like `doctor1@demo.clinicdesk.test` with the password `demo-password`.
