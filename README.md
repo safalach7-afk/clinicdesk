@@ -143,6 +143,9 @@ Every patient has a unique record number from a database sequence, shown as `CD-
 
 ## Demo data
 ```bash
-python manage.py seed_demo --clear
+uv run manage.py seed_demo --clear
 ```
 Creates 30 doctors with schedules and time off, 10,000 patients (about 5% with a login) and tens of thousands of appointments. Options: `--doctors`, `--patients`, `--days` (half past, half future), `--seed` (same seed gives the same data) and `--clear`. `--clear` deletes **all** clinic data and the demo users, so use it only on your development database. It refuses to run when `DEBUG` is `False` and runs in one transaction. Demo logins look like `doctor1@demo.clinicdesk.test` with the password `demo-password`.
+
+## Reports
+`clinic/reports.py` answers clinic questions inside the database, one query each: `doctor_utilisation`, `patients_with_next_appointment`, `no_show_rate_by_department`, `revenue_by_month` and `repeat_no_show_patients`. Months and weeks follow Kathmandu time. Measurements are in `docs/orm-notes.md`.
