@@ -234,9 +234,7 @@ class WeeklySchedule(models.Model):
             return
         if end <= start:
             return
-
         errors = {}
-
         if self.doctor_id is not None and isinstance(self.weekday, int):
             overlapping = WeeklySchedule.objects.filter(
                 doctor_id=self.doctor_id,
@@ -250,7 +248,6 @@ class WeeklySchedule(models.Model):
                 errors.setdefault("__all__", []).append(
                     ValidationError("This block overlaps another block of the same doctor.")
                 )
-
         if isinstance(self.slot_minutes, int) and self.slot_minutes > 0:
             length = minutes_of(end) - minutes_of(start)
             if length % self.slot_minutes != 0:
@@ -259,7 +256,6 @@ class WeeklySchedule(models.Model):
                         f"The block must be a whole number of {self.slot_minutes}-minute slots."
                     )
                 )
-
         if errors:
             raise ValidationError(errors)
 
@@ -302,9 +298,7 @@ class AppointmentQuerySet(models.QuerySet):
 
     def for_local_day(self, local_date):
         """Appointments starting on one Kathmandu calendar day.
-
-        Two aware boundaries instead of `start__date`, so PostgreSQL can use
-        the index on `start`.
+        Two aware boundaries instead of `start__date`, so PostgreSQL can use the index on `start`.
         """
         day_start = datetime.combine(local_date, time.min, tzinfo=KATHMANDU)
         next_day_start = datetime.combine(
@@ -346,6 +340,11 @@ class Appointment(models.Model):
         indexes = [
             models.Index(fields=["doctor", "start"], name="clinic_appt_doctor_start_idx"),
             models.Index(fields=["patient", "start"], name="clinic_appt_patient_start_idx"),
+            models.Index(
+                fields=["patient", "start"],
+                condition=~Q(status="cancelled"),
+                name="clinic_appt_pat_active_idx",
+            ),
         ]
         constraints = [
             models.CheckConstraint(
